@@ -1,0 +1,62 @@
+[
+  {
+    "id": "SWDB_Aerosol_Angstrom_Exponent_Daily",
+    "title": "Aerosol Angstrom Exponent (Daily, SeaWiFS Deep Blue)",
+    "startDate": "1997-09-03",
+    "endDate": "2010-12-11",
+    "resolution": "P1D",
+    "tileMatrixSets": [
+      "2km"
+    ],
+    "formats": [
+      "image/png"
+    ],
+    "wmsBase": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+    "wmtsBase": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best"
+  },
+  {
+    "id": "MODIS_Terra_Thermal_Anomalies_All",
+    "title": "Thermal Anomalies and Fires (All, MODIS, Terra)",
+    "startDate": "2000-11-01",
+    "endDate": "2001-06-15",
+    "resolution": "P1D",
+    "tileMatrixSets": [
+      "1km"
+    ],
+    "formats": [
+      "application/vnd.mapbox-vector-tile"
+    ],
+    "wmsBase": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+    "wmtsBase": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best"
+  },
+  {
+    "id": "MODIS_Terra_CorrectedReflectance_TrueColor",
+    "title": "Corrected Reflectance (True Color, MODIS, Terra)",
+    "startDate": "2000-02-24",
+    "endDate": "2000-04-25",
+    "resolution": "P1D",
+    "tileMatrixSets": [
+      "250m"
+    ],
+    "formats": [
+      "image/jpeg"
+    ],
+    "wmsBase": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+    "wmtsBase": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best"
+  },
+  {
+    "id": "MODIS_Aqua_CorrectedReflectance_TrueColor",
+    "title": "Corrected Reflectance (True Color, MODIS, Aqua)",
+    "startDate": "2002-07-03",
+    "endDate": "2002-07-30",
+    "resolution": "P1D",
+    "tileMatrixSets": [
+      "250m"
+    ],
+    "formats": [
+      "image/jpeg"
+    ],
+    "wmsBase": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+    "wmtsBase": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best"
+  }
+]
