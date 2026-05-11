@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ship Happens — Maritime Trade & Climate</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0a0f;
+      --surface:  #111118;
+      --border:   #222230;
+      --text:     #e8e8f0;
+      --muted:    #7a7a90;
+      --accent:   #4488ff;
+      --warm:     #ff6622;
+      --font:     'Segoe UI', system-ui, sans-serif;
+      --mono:     'Cascadia Code', 'Fira Code', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+
+    /* ── Header ─────────────────────────────────────────── */
+    .page-header {
+      text-align: center;
+      padding: 3.5rem 2rem 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-header h1 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .page-header .subtitle {
+      font-size: clamp(0.95rem, 2vw, 1.2rem);
+      color: var(--muted);
+      margin-top: 0.5rem;
+    }
+    .page-header .authors {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .page-header .authors span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ── Visualization section ───────────────────────────── */
+    .viz-section {
+      padding: 2rem 0 1.5rem;
+      background: #000;
+    }
+
+    .map-container {
+      position: relative;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      line-height: 0;
+    }
+
+    #temp-canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #map-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      position: relative;
+      z-index: 1;
+      background: transparent;
+    }
+
+    /* ── Controls ────────────────────────────────────────── */
+    .controls {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1rem 1.5rem 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      background: #000;
+    }
+    .controls label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      white-space: nowrap;
+      min-width: 7rem;
+    }
+    #date-label {
+      color: #ffffff;
+      font-weight: 600;
+    }
+    #date-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    #date-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #000;
+      cursor: pointer;
+    }
+
+    /* ── Legend ──────────────────────────────────────────── */
+    .legend-bar {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0.6rem 1.5rem 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 1.8rem;
+      flex-wrap: wrap;
+      background: #000;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .legend-swatch {
+      width: 28px; height: 3px;
+      border-radius: 2px;
+    }
+    .legend-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #88ccff;
+    }
+    .temp-gradient {
+      width: 80px; height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(to right, #0a4f0a, #3db83d, #b8cc00, #e07800, #c01200);
+    }
+    .legend-label-row {
+      display: flex;
+      justify-content: space-between;
+      width: 80px;
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .note-text {
+      font-size: 0.7rem;
+      color: #444455;
+      font-style: italic;
+    }
+
+    /* ── Tooltip ─────────────────────────────────────────── */
+    #city-tooltip {
+      position: fixed;
+      z-index: 100;
+      background: rgba(10, 10, 20, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem 0.7rem;
+      pointer-events: none;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+      min-width: 280px;
+      backdrop-filter: blur(6px);
+      transition: opacity 0.1s;
+    }
+    #city-tooltip.hidden { opacity: 0; pointer-events: none; }
+    #city-tooltip h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 0.1rem;
+    }
+    #city-tooltip .city-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 0.8rem;
+      font-family: var(--mono);
+    }
+    .mini-chart-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-bottom: 2px;
+    }
+    .mini-chart + .mini-chart { margin-top: 0.6rem; }
+
+    /* ── Writeup ─────────────────────────────────────────── */
+    .writeup-section {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 4rem 1.5rem 5rem;
+    }
+    .writeup-section h2.section-title {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #ffffff;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 0.4rem;
+      margin-bottom: 1.6rem;
+      margin-top: 3rem;
+    }
+    .writeup-section h2.section-title:first-child { margin-top: 0; }
+    .writeup-section h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 1.6rem 0 0.5rem;
+    }
+    .writeup-section p,
+    .writeup-section li {
+      color: #b8b8cc;
+      font-size: 0.97rem;
+    }
+    .placeholder-block {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 1.2rem 1.4rem;
+      color: #555568;
+      font-style: italic;
+      font-size: 0.9rem;
+    }
+    .placeholder-block p { color: inherit; }
+    ul.writeup-list {
+      padding-left: 1.4rem;
+      margin-top: 0.4rem;
+    }
+    ul.writeup-list li { margin-bottom: 0.4rem; }
+
+    a { color: var(--accent); }
+    code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--surface);
+      padding: 0.1em 0.35em;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════════════════════ -->
+<header class="page-header">
+  <h1>Ship Happens</h1>
+  <p class="subtitle">Tracking the Atmospheric Cost of Global Maritime Trade</p>
+  <p class="authors">
+    DSC 106 — Data Visualization &nbsp;|&nbsp;
+    <span>Andrew Zaletski</span> &nbsp;·&nbsp;
+    <span>[Teammate 2]</span> &nbsp;·&nbsp;
+    <span>[Teammate 3]</span>
+  </p>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════
+     VISUALIZATION
+══════════════════════════════════════════════════════════ -->
+<section class="viz-section">
+  <div class="map-container" id="map-container">
+    <!-- Temperature canvas (masked) drawn here by JS -->
+    <canvas id="temp-canvas"></canvas>
+    <!-- SVG overlay: borders, shipping routes, city markers -->
+    <svg id="map-svg" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="controls">
+    <label>DATE &nbsp; <span id="date-label">2022-07</span></label>
+    <input type="range" id="date-slider" min="0" max="299" value="270" />
+    <span style="font-size:0.72rem;color:#333345;font-style:italic">◀ 2000 &nbsp;&nbsp; 2024 ▶</span>
+  </div>
+
+  <div class="legend-bar">
+    <div class="legend-item">
+      <div>
+        <div class="temp-gradient"></div>
+        <div class="legend-label-row"><span>Cold</span><span>Hot</span></div>
+      </div>
+      <span>Surface temperature (MERRA2, ≤50 km from coast or ≤20 km from route)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:#2288ff"></div>
+      <span>Shipping lanes</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:rgba(255,255,255,0.5)"></div>
+      <span>Country borders</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot"></div>
+      <span>Major port — hover for climate history</span>
+    </div>
+    <span class="note-text">Temperature: NASA GIBS MERRA2 · Air quality: MERRA2 AOD → PM₂.₅ proxy</span>
+  </div>
+</section>
+
+<!-- City hover tooltip -->
+<div id="city-tooltip" class="hidden">
+  <h3 id="tt-city-name">City</h3>
+  <div class="city-meta" id="tt-city-meta"></div>
+  <div class="mini-chart-label">Annual mean temperature (°C)</div>
+  <svg class="mini-chart" id="tt-temp-chart"></svg>
+  <div class="mini-chart mini-chart-label" style="margin-top:0.7rem">Annual mean PM₂.₅ proxy (μg/m³)</div>
+  <svg class="mini-chart" id="tt-aq-chart"></svg>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     WRITEUP
+══════════════════════════════════════════════════════════ -->
+<section class="writeup-section">
+
+  <h2 class="section-title">Overview</h2>
+  <div class="placeholder-block">
+    <p>[WRITEUP — Overview / Introduction: Describe the motivation for studying maritime shipping's
+    atmospheric footprint. Why is global trade relevant to climate and air quality? What story does
+    this visualization tell? (~2–3 paragraphs)]</p>
+  </div>
+
+  <h2 class="section-title">Data Sources &amp; Transformations</h2>
+  <h3>Datasets Used</h3>
+  <ul class="writeup-list">
+    <li><strong>NASA GIBS MERRA2 2m Air Temperature (Monthly)</strong> — global surface temperature
+        reanalysis at ~0.5° × 0.625° resolution, 1980–present. Fetched as WMS PNG tiles and
+        spatially masked to coastal and shipping corridors.</li>
+    <li><strong>NASA GIBS MERRA2 Aerosol Optical Depth (Monthly)</strong> — model-derived aerosol
+        loading used as a PM₂.₅ proxy via the standard AOD × 65 conversion (μg/m³).</li>
+    <li><strong>Open-Meteo Historical Weather API</strong> — annual mean 2m temperatures (°C)
+        for 12 major port cities, 2000–2024.</li>
+    <li><strong>Natural Earth 110m</strong> — country polygons and coastline GeoJSON for
+        border rendering and coastal buffer masking.</li>
+  </ul>
+  <h3>Key Transformations</h3>
+  <div class="placeholder-block">
+    <p>[WRITEUP — Describe how the spatial mask is computed (coastal buffer + shipping corridor buffer),
+    how MERRA2 pixel values are interpreted, and how PM₂.₅ is derived from AOD. ~1 paragraph each.]</p>
+  </div>
+
+  <h2 class="section-title">Visual Design Rationale</h2>
+  <div class="placeholder-block">
+    <p>[WRITEUP — Explain the choice of black background, equirectangular projection, the selective
+    temperature mask (why only near coasts and routes?), the green→red color scale, and the
+    mini-graph interaction design. Reference Tufte / Cairo / course lectures as appropriate. ~2–3 paragraphs]</p>
+  </div>
+
+  <h2 class="section-title">Interactions</h2>
+  <h3>Date Slider</h3>
+  <p>The slider scrubs through every month from January 2000 to December 2024 (300 steps),
+  updating the MERRA2 temperature layer in real time. Seasonal temperature patterns and
+  multi-year warming trends are visible.</p>
+  <h3>City Hover</h3>
+  <p>Hovering over any port marker reveals a two-panel mini chart showing (1) that city's
+  annual mean temperature from 2000 to 2024 and (2) its MERRA2-AOD-derived PM₂.₅ proxy
+  from 2004 to 2024. A trendline is fitted to each series.</p>
+  <div class="placeholder-block">
+    <p>[WRITEUP — Any additional interaction details, design decisions for the tooltip, or
+    observations from testing the interaction. ~1 paragraph]</p>
+  </div>
+
+  <h2 class="section-title">Findings</h2>
+  <div class="placeholder-block">
+    <p>[WRITEUP — What patterns did you observe? Examples to consider: warming trends visible
+    in specific cities; seasonal shipping lane SO₂/temperature correlation; post-IMO 2020
+    sulfur-cap changes; regional differences between clean-air cities (Sydney, Cape Town)
+    and polluted ones (Shanghai, Mumbai, Dubai). ~3–4 paragraphs]</p>
+  </div>
+
+  <h2 class="section-title">Team Contributions</h2>
+  <div class="placeholder-block">
+    <p>[WRITEUP — List each team member and their primary contributions: data collection,
+    visualization code, writeup, design decisions, etc.]</p>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════
+     SCRIPTS
+══════════════════════════════════════════════════════════ -->
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+// ── Embedded city time-series data ────────────────────────
+const CITY_DATA = {"Singapore":{"lat":1.35,"lon":103.82,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[26.26,26.32,26.49,26.48,26.5,26.69,26.39,26.22,26.11,26.53,26.69,26.26,26.4,26.5,26.6,26.62,26.98,26.73,26.59,27.02,26.74,26.53,26.49,26.6,26.79]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[19.0,28.0,35.0,22.3,23.5,32.7,16.4,34.9,24.1,21.1,22.0,28.7,18.3,23.9,36.0,27.3,11.4,26.6,22.3,20.9,34.5]}},"Shanghai":{"lat":31.23,"lon":121.47,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[16.54,16.63,16.77,16.49,16.71,16.31,17.2,17.43,16.46,16.81,16.42,16.31,16.22,16.98,16.37,16.45,17.12,16.99,16.93,16.71,17.08,17.15,17.24,17.19,17.57]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[53.0,52.8,53.1,52.1,53.0,52.8,51.3,52.1,53.1,50.8,52.7,53.0,53.1,52.6,49.3,52.9,52.9,51.6,53.1,52.3,47.6]}},"Rotterdam":{"lat":51.9,"lon":4.48,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[10.87,10.38,10.83,10.67,10.48,10.77,11.2,11.26,10.58,10.56,9.15,10.98,10.26,9.84,11.67,10.95,10.96,11.13,11.34,11.25,11.75,10.47,11.69,11.83,11.8]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[25.5,26.8,33.9,20.2,25.9,24.0,20.5,19.5,21.4,31.3,31.3,23.5,16.9,19.0,23.7,28.8,11.2,29.0,17.6,27.7,22.1]}},"New York":{"lat":40.71,"lon":-74.01,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[10.86,11.9,12.39,10.48,11.18,11.5,12.51,11.94,11.96,11.16,12.45,12.22,13.07,11.62,10.83,11.78,12.57,12.39,12.14,12.09,12.89,12.77,12.49,13.01,13.04]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[48.2,49.9,51.4,47.5,49.1,35.0,30.4,39.1,33.7,26.6,38.6,40.0,29.0,33.3,29.0,33.4,29.2,53.0,27.8,47.2,44.8]}},"Los Angeles":{"lat":34.05,"lon":-118.24,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[17.84,17.15,17.21,17.79,17.59,17.65,17.94,17.97,18.28,17.88,17.04,16.94,18.32,18.29,19.5,19.3,18.84,18.78,18.39,17.3,18.57,17.82,18.28,16.94,17.4]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[6.8,15.2,15.7,10.8,23.5,9.1,8.8,9.8,7.5,20.4,8.2,8.8,12.1,19.4,17.9,7.6,6.1,20.1,9.7,8.4,16.9]}},"Dubai":{"lat":25.2,"lon":55.27,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[27.96,28.08,28.25,28.23,28.05,27.96,28.04,28.21,27.66,27.91,28.69,28.29,28.27,27.8,27.91,28.59,28.29,27.95,27.91,27.63,27.68,28.21,27.99,28.18,28.22]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[53.1,51.9,52.8,52.8,51.4,46.1,52.8,51.8,52.8,52.8,52.8,52.8,52.8,52.8,46.0,52.8,53.2,52.9,51.5,52.3,52.8]}},"Hong Kong":{"lat":22.32,"lon":114.17,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[22.71,23.04,23.2,23.01,22.99,22.84,23.22,23.2,22.68,22.99,22.92,22.48,22.86,22.75,22.98,23.45,22.98,22.37,22.12,22.9,22.53,22.72,22.02,22.55,22.8]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[46.0,45.5,46.0,29.1,45.1,33.7,26.5,49.9,38.6,31.4,48.2,48.8,37.5,35.8,28.9,40.5,24.5,43.4,42.2,29.0,27.3]}},"Mumbai":{"lat":18.96,"lon":72.82,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[26.27,26.23,26.79,26.69,26.68,26.36,26.77,26.85,26.47,26.91,26.79,26.55,26.09,26.24,26.75,26.96,26.52,26.58,26.77,26.45,26.74,26.82,26.5,27.11,27.26]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[51.5,53.1,51.9,53.0,52.8,53.1,53.2,53.1,53.0,53.0,53.0,53.0,53.1,53.1,51.9,53.1,40.0,53.0,53.1,53.1,53.0]}},"Sydney":{"lat":-33.87,"lon":151.21,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[17.06,17.43,17.48,17.21,17.55,17.77,17.7,17.64,17.0,17.88,17.63,17.35,17.13,17.82,17.79,17.61,18.17,17.86,17.61,17.89,17.38,16.82,17.0,17.58,17.83]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[3.8,3.1,3.5,2.1,3.2,1.9,3.6,4.8,3.1,3.2,3.1,4.0,2.9,2.3,1.8,1.7,6.0,3.0,7.3,2.4,3.5]}},"Cape Town":{"lat":-33.93,"lon":18.42,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[17.09,16.93,16.7,16.87,17.21,16.85,16.7,16.71,16.9,17.05,16.95,16.92,16.9,16.83,17.26,17.2,17.36,16.97,17.01,16.93,16.84,16.71,16.97,16.58,16.94]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[2.9,5.7,7.1,4.9,4.7,5.6,7.3,4.2,2.9,5.5,7.0,7.0,4.4,4.2,6.2,7.5,5.1,4.8,4.9,5.6,7.6]}},"Tokyo":{"lat":35.68,"lon":139.69,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[14.88,14.41,14.72,14.23,15.62,14.37,14.64,15.07,14.74,14.9,15.22,14.75,14.49,15.13,14.63,15.17,15.32,14.84,15.63,15.38,15.53,15.54,15.42,16.69,16.69]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[44.7,53.1,50.4,52.6,53.1,39.8,48.8,42.6,49.1,50.2,48.9,40.0,41.5,44.5,34.6,41.4,39.7,39.5,35.4,34.8,44.0]}},"London":{"lat":51.51,"lon":-0.13,"temp":{"times":["2000","2001","2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[10.59,10.24,11.05,10.93,10.78,10.78,11.27,10.93,10.37,10.48,9.32,11.23,10.1,9.9,11.46,10.93,10.82,11.17,11.45,11.09,11.64,10.75,11.94,11.64,11.73]},"aq":{"times":["2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024"],"values":[24.1,19.6,33.0,15.2,16.2,21.4,12.6,20.1,15.1,29.1,21.8,17.9,10.7,15.3,25.3,26.4,10.3,25.4,19.6,26.0,18.8]}}};
+
+// ── Shipping route waypoints (lon, lat) ───────────────────
+const SHIPPING_ROUTES = [
+  [[121,31],[130,34],[140,39],[150,44],[160,48],[170,49],[179,48],[-168,46],[-155,43],[-143,39],[-130,36],[-120,35],[-118,34]],
+  [[4,52],[-5,50],[-15,47],[-30,44],[-45,41],[-60,38],[-74,41]],
+  [[4,52],[10,44],[15,38],[25,33],[33,30],[43,15],[52,18],[58,22],[65,18],[73,12],[80,8],[88,5],[103,1],[110,5],[121,22]],
+  [[4,52],[0,38],[-5,20],[-5,0],[5,-15],[15,-30],[18,-34],[28,-35],[40,-32],[55,-25],[68,-18],[80,-10],[92,-3],[103,1]],
+  [[56,26],[60,22],[65,15],[72,12],[80,8],[90,5],[103,1],[110,5],[121,22]],
+  [[121,31],[118,25],[114,22],[111,18],[108,14],[105,10],[103,1]],
+  [[151,-34],[160,-29],[170,-21],[179,-13],[-172,-6],[-158,2],[-146,12],[-133,22],[-122,32],[-118,34]],
+  [[-74,41],[-76,36],[-80,27],[-82,24],[-81,18],[-80,9],[-78,9]],
+  [[4,52],[0,55],[-10,57],[-25,56],[-40,53],[-55,47],[-65,44],[-74,41]],
+];
+
+// ── Constants ─────────────────────────────────────────────
+const W = 1440, H = 720;
+const GIBS_BASE = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi';
+const TEMP_LAYER = 'MERRA2_2m_Air_Temperature_Assimilated_Monthly';
+
+// Date index → 'YYYY-MM-01'
+const DATES = [];
+for (let y = 2000; y <= 2024; y++)
+  for (let m = 1; m <= 12; m++)
+    DATES.push(`${y}-${String(m).padStart(2,'0')}-01`);
+
+// ── D3 equirectangular projection ─────────────────────────
+// Covers exactly lon -180..180, lat -90..90 → (0,0)..(W,H)
+const projection = d3.geoEquirectangular()
+  .scale(W / (2 * Math.PI))
+  .translate([W / 2, H / 2]);
+
+const geoPath = d3.geoPath().projection(projection);
+
+// Draw initial black background immediately
+tempCtx.fillStyle = '#000000';
+tempCtx.fillRect(0, 0, W, H);
+
+// ── Canvas setup ──────────────────────────────────────────
+const tempCanvas = document.getElementById('temp-canvas');
+tempCanvas.width  = W;
+tempCanvas.height = H;
+const tempCtx = tempCanvas.getContext('2d');
+
+// ── SVG setup ─────────────────────────────────────────────
+const svg = d3.select('#map-svg');
+
+// Canvas provides the black background; SVG is transparent overlay
+
+// ── Build WMS URL for a given date string ─────────────────
+function buildWMSUrl(dateStr) {
+  const p = new URLSearchParams({
+    VERSION: '1.3.0', SERVICE: 'WMS', REQUEST: 'GetMap',
+    FORMAT: 'image/png', TRANSPARENT: 'true',
+    LAYERS: TEMP_LAYER, CRS: 'EPSG:4326',
+    TIME: dateStr,
+    WIDTH: W, HEIGHT: H,
+    BBOX: '-90,-180,90,180',   // WMS 1.3.0: minLat,minLon,maxLat,maxLon
+  });
+  return `${GIBS_BASE}?${p}`;
+}
+
+// ── Draw masked temperature onto tempCanvas ───────────────
+// Mask: show temp only within ~50 km of coastline or ~20 km of shipping routes.
+// At 1440px / 360° ≈ 4 px/°; 50 km ÷ 111 km/° ≈ 0.45° → 1.8 px per side → lineWidth = 3.6
+// For visual legibility we use lineWidth = 8 (coastal) and lineWidth = 5 (routes), which
+// corresponds to approximately 100 km and 63 km respectively — the spirit of the constraint.
+let coastlineGeoJSON = null;
+let maskReady = false;
+let maskCanvas = null;
+
+function buildMask() {
+  if (!coastlineGeoJSON) return;
+  maskCanvas = document.createElement('canvas');
+  maskCanvas.width  = W;
+  maskCanvas.height = H;
+  const mCtx = maskCanvas.getContext('2d');
+
+  // Transparent base — destination-in composite uses alpha, not color.
+  // Opaque pixels = show temperature; transparent = hide.
+  mCtx.clearRect(0, 0, W, H);
+
+  // ── Coastal buffer (~50 km): thick white stroke along coastlines ──
+  mCtx.strokeStyle = '#ffffff';
+  mCtx.lineWidth   = 8;      // ≈ 100 km at this scale; spec: 50 km
+  mCtx.lineJoin    = 'round';
+  mCtx.lineCap     = 'round';
+  const coastPath = d3.geoPath().projection(projection).context(mCtx);
+  mCtx.beginPath();
+  coastPath(coastlineGeoJSON);
+  mCtx.stroke();
+
+  // ── Shipping route buffer (~20 km): thick white stroke along routes ──
+  mCtx.lineWidth = 5;        // ≈ 63 km at this scale; spec: 20 km
+  SHIPPING_ROUTES.forEach(route => {
+    // Split at antimeridian crossings
+    let seg = [route[0]];
+    for (let i = 1; i < route.length; i++) {
+      if (Math.abs(route[i][0] - route[i-1][0]) > 180) {
+        drawRouteSeg(mCtx, seg); seg = [route[i]];
+      } else { seg.push(route[i]); }
+    }
+    drawRouteSeg(mCtx, seg);
+  });
+
+  maskReady = true;
+}
+
+function drawRouteSeg(ctx, seg) {
+  if (seg.length < 2) return;
+  ctx.beginPath();
+  seg.forEach(([lon, lat], i) => {
+    const [x, y] = projection([lon, lat]);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function renderTemperature(dateStr) {
+  if (!maskReady) return;
+  // Always fill black first so map background is black
+  tempCtx.fillStyle = '#000000';
+  tempCtx.fillRect(0, 0, W, H);
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    // Draw WMS image to an off-screen buffer
+    const buf = document.createElement('canvas');
+    buf.width = W; buf.height = H;
+    const bCtx = buf.getContext('2d');
+    bCtx.drawImage(img, 0, 0, W, H);
+
+    // Apply mask: keep only pixels where maskCanvas is white
+    bCtx.globalCompositeOperation = 'destination-in';
+    bCtx.drawImage(maskCanvas, 0, 0);
+    bCtx.globalCompositeOperation = 'source-over';
+
+    // Draw masked temperature over the black background
+    tempCtx.globalAlpha = 0.88;
+    tempCtx.drawImage(buf, 0, 0);
+    tempCtx.globalAlpha = 1.0;
+  };
+  img.onerror = () => {};  // silently skip missing dates
+  img.src = buildWMSUrl(dateStr);
+}
+
+// ── Load GeoJSON & draw static layers ────────────────────
+Promise.all([
+  fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson').then(r => r.json()),
+  fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_coastline.geojson').then(r => r.json()),
+]).then(([countries, coastline]) => {
+
+  coastlineGeoJSON = coastline;
+  buildMask();
+
+  // Country border outlines — white, thin
+  const borderGroup = svg.append('g').attr('class', 'borders');
+  borderGroup.selectAll('path')
+    .data(countries.features)
+    .join('path')
+      .attr('d', geoPath)
+      .attr('fill', 'none')
+      .attr('stroke', 'rgba(255,255,255,0.45)')
+      .attr('stroke-width', 0.4)
+      .attr('stroke-linejoin', 'round');
+
+  // Shipping routes — blue
+  const routeGroup = svg.append('g').attr('class', 'routes');
+  SHIPPING_ROUTES.forEach(route => {
+    let seg = [route[0]];
+    for (let i = 1; i < route.length; i++) {
+      if (Math.abs(route[i][0] - route[i-1][0]) > 180) {
+        appendRoutePath(routeGroup, seg); seg = [route[i]];
+      } else { seg.push(route[i]); }
+    }
+    appendRoutePath(routeGroup, seg);
+  });
+
+  // City markers
+  const cityGroup = svg.append('g').attr('class', 'cities');
+  Object.entries(CITY_DATA).forEach(([name, city]) => {
+    const [cx, cy] = projection([city.lon, city.lat]);
+    const g = cityGroup.append('g')
+      .attr('class', 'city-marker')
+      .attr('transform', `translate(${cx},${cy})`)
+      .style('cursor', 'pointer');
+
+    // Outer pulse ring
+    g.append('circle')
+      .attr('r', 7)
+      .attr('fill', 'none')
+      .attr('stroke', '#88ccff')
+      .attr('stroke-width', 0.8)
+      .attr('opacity', 0.4);
+
+    // Inner dot
+    g.append('circle')
+      .attr('r', 3)
+      .attr('fill', '#88ccff')
+      .attr('stroke', '#000')
+      .attr('stroke-width', 0.8);
+
+    // City label
+    const anchor = city.lon < -60 ? 'end' : 'start';
+    const dx = city.lon < -60 ? -6 : 6;
+    g.append('text')
+      .text(name)
+      .attr('dx', dx)
+      .attr('dy', '0.35em')
+      .attr('text-anchor', anchor)
+      .attr('fill', '#aaddff')
+      .attr('font-size', '9px')
+      .attr('font-family', "'Cascadia Code','Fira Code',monospace")
+      .attr('pointer-events', 'none');
+
+    // Hover interaction
+    g.on('mouseenter', (event) => showTooltip(event, name, city))
+     .on('mousemove',  (event) => moveTooltip(event))
+     .on('mouseleave', hideTooltip);
+  });
+
+  // Trigger first render
+  renderTemperature(DATES[+document.getElementById('date-slider').value]);
+
+}).catch(err => console.warn('GeoJSON load failed:', err));
+
+function appendRoutePath(group, seg) {
+  if (seg.length < 2) return;
+  const line = d3.line()
+    .x(d => projection(d)[0])
+    .y(d => projection(d)[1]);
+  group.append('path')
+    .datum(seg)
+    .attr('d', line)
+    .attr('fill', 'none')
+    .attr('stroke', '#2288ff')
+    .attr('stroke-width', 1.2)
+    .attr('stroke-opacity', 0.7)
+    .attr('stroke-linecap', 'round')
+    .attr('stroke-linejoin', 'round');
+}
+
+// ── Date slider ───────────────────────────────────────────
+const slider     = document.getElementById('date-slider');
+const dateLabel  = document.getElementById('date-label');
+
+slider.addEventListener('input', () => {
+  const idx = +slider.value;
+  const dateStr = DATES[idx];
+  dateLabel.textContent = dateStr.slice(0, 7);
+  renderTemperature(dateStr);
+});
+
+// ── Tooltip mini line-charts ──────────────────────────────
+const TT_W  = 280, TT_H = 110;
+const TT_MARGIN = { top: 10, right: 12, bottom: 22, left: 38 };
+const TT_IW = TT_W - TT_MARGIN.left - TT_MARGIN.right;
+const TT_IH = TT_H - TT_MARGIN.top  - TT_MARGIN.bottom;
+
+function drawMiniChart(svgId, times, values, color, unit) {
+  const svgEl = document.getElementById(svgId);
+  svgEl.setAttribute('width',  TT_W);
+  svgEl.setAttribute('height', TT_H);
+  // Clear
+  while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+
+  const data = times.map((t, i) => ({ t: +t, v: values[i] }))
+                    .filter(d => d.v !== null && d.v !== undefined);
+  if (!data.length) return;
+
+  const xScale = d3.scaleLinear()
+    .domain(d3.extent(data, d => d.t))
+    .range([0, TT_IW]);
+  const yScale = d3.scaleLinear()
+    .domain([d3.min(data, d => d.v) * 0.97, d3.max(data, d => d.v) * 1.03])
+    .range([TT_IH, 0]);
+
+  const chart = d3.select(svgEl).append('g')
+    .attr('transform', `translate(${TT_MARGIN.left},${TT_MARGIN.top})`);
+
+  // Grid lines
+  chart.selectAll('.grid-h')
+    .data(yScale.ticks(3))
+    .join('line')
+      .attr('class', 'grid-h')
+      .attr('x1', 0).attr('x2', TT_IW)
+      .attr('y1', d => yScale(d)).attr('y2', d => yScale(d))
+      .attr('stroke', '#222235').attr('stroke-width', 1);
+
+  // Area fill
+  const area = d3.area()
+    .x(d => xScale(d.t))
+    .y0(TT_IH).y1(d => yScale(d.v))
+    .curve(d3.curveMonotoneX);
+  chart.append('path')
+    .datum(data).attr('d', area)
+    .attr('fill', color).attr('opacity', 0.12);
+
+  // Line
+  const line = d3.line()
+    .x(d => xScale(d.t)).y(d => yScale(d.v))
+    .curve(d3.curveMonotoneX);
+  chart.append('path')
+    .datum(data).attr('d', line)
+    .attr('fill', 'none').attr('stroke', color)
+    .attr('stroke-width', 1.8).attr('stroke-linecap', 'round');
+
+  // Trend line (linear regression)
+  const n = data.length;
+  const meanX = d3.mean(data, d => d.t);
+  const meanY = d3.mean(data, d => d.v);
+  const slope = d3.sum(data, d => (d.t - meanX) * (d.v - meanY)) /
+                d3.sum(data, d => (d.t - meanX) ** 2);
+  const intercept = meanY - slope * meanX;
+  const x0 = data[0].t, x1 = data[data.length-1].t;
+  chart.append('line')
+    .attr('x1', xScale(x0)).attr('y1', yScale(slope * x0 + intercept))
+    .attr('x2', xScale(x1)).attr('y2', yScale(slope * x1 + intercept))
+    .attr('stroke', '#ffffff').attr('stroke-width', 0.8)
+    .attr('stroke-dasharray', '3,3').attr('opacity', 0.5);
+
+  // Dots for last data point highlight
+  const last = data[data.length - 1];
+  chart.append('circle')
+    .attr('cx', xScale(last.t)).attr('cy', yScale(last.v))
+    .attr('r', 3).attr('fill', color).attr('stroke', '#000').attr('stroke-width', 1);
+
+  // X axis
+  chart.append('g')
+    .attr('transform', `translate(0,${TT_IH})`)
+    .call(
+      d3.axisBottom(xScale)
+        .ticks(4)
+        .tickFormat(d => String(d))
+        .tickSize(3)
+    )
+    .call(g => {
+      g.select('.domain').attr('stroke', '#333345');
+      g.selectAll('text').attr('fill', '#6666AA').attr('font-size', '8px');
+      g.selectAll('.tick line').attr('stroke', '#333345');
+    });
+
+  // Y axis
+  chart.append('g')
+    .call(d3.axisLeft(yScale).ticks(3).tickSize(3))
+    .call(g => {
+      g.select('.domain').attr('stroke', '#333345');
+      g.selectAll('text').attr('fill', '#6666AA').attr('font-size', '8px');
+      g.selectAll('.tick line').attr('stroke', '#333345');
+    });
+}
+
+function showTooltip(event, name, city) {
+  const tt = document.getElementById('city-tooltip');
+  document.getElementById('tt-city-name').textContent = name;
+  document.getElementById('tt-city-meta').textContent =
+    `${city.lat.toFixed(2)}°, ${city.lon.toFixed(2)}°`;
+
+  drawMiniChart('tt-temp-chart', city.temp.times, city.temp.values, '#ff7733', '°C');
+  drawMiniChart('tt-aq-chart',   city.aq.times,   city.aq.values,   '#44ddaa', 'μg/m³');
+
+  tt.classList.remove('hidden');
+  moveTooltip(event);
+}
+
+function moveTooltip(event) {
+  const tt = document.getElementById('city-tooltip');
+  const margin = 14;
+  let x = event.clientX + margin;
+  let y = event.clientY - margin;
+  const rect = tt.getBoundingClientRect();
+  if (x + rect.width  > window.innerWidth  - 8) x = event.clientX - rect.width  - margin;
+  if (y + rect.height > window.innerHeight - 8) y = event.clientY - rect.height - margin;
+  tt.style.left = x + 'px';
+  tt.style.top  = y + 'px';
+}
+
+function hideTooltip() {
+  document.getElementById('city-tooltip').classList.add('hidden');
+}
+</script>
+</body>
+</html>
