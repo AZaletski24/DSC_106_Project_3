@@ -349,9 +349,47 @@
   <div class="placeholder-block">
     <p>Address the following questions:</p>
     <ul>
-      <li>How did you choose your particular visual encodings (marks, channels, color scale, projection)?</li>
-      <li>How did you choose your interaction techniques (date slider, details-on-demand tooltip)?</li>
-      <li>What alternatives did you consider, and how did you arrive at your final choices?</li>
+      <li><strong>How did you choose your particular visual encodings (marks, channels, color scale, projection)?</strong></li>
+        <p>We designed the visualization around the idea that global maritime trade should remain visually readable even when layered 
+          together with large-scale climate data. Because of that, we intentionally separated different types of information using 
+          both color and visual hierarchy. Shipping routes are shown as thin blue paths with relatively low opacity so they remain visible 
+          across the map without overpowering the environmental layer. For the temperature raster, higher temperature areas are more visually 
+          emphasized as the colors are warmer and brighter. Thus, there is a stronger visual emphasis around the equatorial and coastal areas 
+          where maritime traffic is heavily concentrated.
+        </p>
+        <p>We chose an equirectangular projection because it retained recognizable global geography and also allowed the visualization of 
+          long-distance shipping routes to remain visually continuous across oceans. Since the project focuses on worldwide movement and 
+          large-scale spatial relationships, maintaining an immediately understandable world layout was more important than minimizing 
+          geographic distortion. Country borders were intentionally kept thin and desaturated so they could provide geographic reference 
+          without competing with the primary visual encodings.
+        </p>
+        <p>One of the most important design decisions was spatially constraining the climate imagery itself. Earlier prototypes displayed 
+          the entire global temperature raster, but this created visual clutter and weakened the relationship between the environmental data 
+          and maritime infrastructure. We masked the raster to give most visibility to temperature data around the coastlines and shipping 
+          corridors, allowing us to focus attention on the places where maritime activity and environmental conditions most directly intersect.
+        </p>
+
+      <li><strong>How did you choose your interaction techniques (date slider, details-on-demand tooltip)?</strong></li>
+        <p>We wanted the interaction design to be simple and exploratory as opposed to overloaded with controls. Since climate patterns change 
+          over time, the date slider became the primary interaction in the visualization. Allowing viewers to move through monthly observations 
+          from 2000 to 2024 makes long-term environmental variation easier to notice than in a static visualization.
+        </p>
+        <p>We also implemented hover tooltips for major port cities so viewers could investigate local environmental histories while still 
+          remaining within the global context of the map. Hovering over a city displays compact trend charts for temperature and PM2.5 proxy values 
+          so viewers can compare localized environmental patterns without leaving the global view of the map.
+        </p>
+
+      <li><strong>What alternatives did you consider, and how did you arrive at your final choices?</strong></li>
+        <p>One of the biggest design changes throughout development was how to display the climate raster on the map. Earlier versions showed 
+          the full global temperature layer across the entire projection, but this made the visualization feel visually crowded and weakened 
+          the connection between the environmental data and maritime infrastructure. Because of that, we decided to spatially constrain the 
+          raster so that temperature data would appear mainly around coastlines and major shipping routes.
+        </p>
+        <p>We also adjusted the appearance of the shipping lanes several times throughout development. Stronger colors and thicker route lines 
+          initially made the routes easier to see, but they also started to dominate the visualization and distract from the environmental layer 
+          itself. The final version uses thinner blue paths with lower opacity so the shipping network remains visible while still allowing the 
+          climate imagery to stay visually prominent.
+        </p>
     </ul>
   </div>
 
@@ -359,9 +397,26 @@
   <div class="placeholder-block">
     <p>Address the following questions:</p>
     <ul>
-      <li>How was the work split among Andrew Zaletski, Daniel Huang, and Lucien Hsiao?</li>
-      <li>Roughly how much total time did the team spend developing this application (in people-hours)?</li>
-      <li>What aspects of the development took the most time?</li>
+      <li><strong>How was the work split among Andrew Zaletski, Daniel Huang, and Lucien Hsiao?</strong></li>
+        <p>Andrew mainly worked on implementing the visualization itself, including the world map, climate layers, webpage structure, 
+          and several of the interactive visualization components developed during the checkpoint phase. Daniel focused more heavily on 
+          the checkpoint development process, including refining the project direction, helping develop the earlier visualization concepts, 
+          and presenting the project goals and design decisions in the checkpoint video. Lucien mostly worked on the write-up and webpage styling.
+        </p>
+
+      <li><strong>Roughly how much total time did the team spend developing this application (in people-hours)?</strong></li>
+        <p>We estimate the total time spent on the project was approximately 12–14 hours, including brainstorming, coding, debugging, 
+          polishing the visualization, and revising the webpage write-up. While the visualization itself took a large amount of time, 
+          a large portion of the process also went into smaller adjustments of color balance, layer visibility, and improving the overall 
+          readability of the map.
+        </p>
+
+      <li><strong>What aspects of the development took the most time?</strong></li>
+        <p>The most time-consuming part of development was balancing readability across the different visual layers. The project has climatic visuals, 
+          shipping routes, geographic boundaries, raster masking, and interactivity all in the same display, so even minor visual changes can have a 
+          noticeable impact on the interpretability of the map. We spent a lot of time tweaking opacity levels, route thickness, color intensity, 
+          and coastal masking so that no single layer visually dominated the rest of the presentation.
+        </p>
     </ul>
   </div>
 
